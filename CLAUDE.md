@@ -91,7 +91,7 @@ src/
 - `scene.ts`: renderer and shaders. All shapes share one dot count, so a morph only changes uniforms. Shapes are built and uploaded in idle time (`warm`).
 - `shapes.ts`: procedural models (`SHAPES`). Add a shape = add its name + a `case` returning parts.
 - `Chapter.tsx`: full-screen scene layout (CSS sticky, copy on one half, object on the other; stacked on phones).
-- `signature` (hero, contact): "Mayer Frieg" in Mrs Saint Delafield (`fonts.ts`), sampled from a canvas. The vertex shader treats it as sand: blows in, ripples, a gust every 8 s. No photo of Mayer anywhere on the site, by request.
+- `signature` (hero, contact): "Mayer Frieg" in Mrs Saint Delafield (`fonts.ts`), sampled from a canvas. The vertex shader treats it as sand: blows in, ripples, a gust every 8 s. No photo of Mayer on the page itself, by request; only the link preview (`app/opengraph-image.jpg`) and the tab icon use one.
 - Without WebGL: `html[data-stage="off"]` shows the name as plain type. Reduced motion: shapes snap, no drift.
 
 ### Page Section Order (top to bottom)

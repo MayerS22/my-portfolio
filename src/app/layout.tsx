@@ -13,6 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://mayer-portfolio.vercel.app"),
   title: "Mayer Frieg - Software Engineer – Full Stack",
   description: "Professional full-stack developer specializing in modern web technologies. Creating exceptional digital experiences with React, Next.js, Node.js, and more.",
   keywords: "full stack developer, web developer, react, nextjs, typescript, nodejs, portfolio, mayer frieg",
