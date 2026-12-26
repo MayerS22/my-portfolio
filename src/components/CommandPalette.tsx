@@ -39,7 +39,7 @@ export default function CommandPalette() {
     { id: 'projects', label: 'Go to Projects', icon: Folder, action: () => document.querySelector('#projects')?.scrollIntoView({ behavior: 'smooth' }), keywords: ['projects', 'portfolio'] },
     { id: 'contact', label: 'Go to Contact', icon: Mail, action: () => document.querySelector('#contact')?.scrollIntoView({ behavior: 'smooth' }), keywords: ['contact', 'email'] },
     { id: 'cv', label: 'View CV', icon: FileText, action: () => window.open('/images/Cv/Mayer Frieg CV.pdf'), keywords: ['cv', 'resume', 'download'] },
-    { id: 'theme', label: `Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`, icon: theme === 'dark' ? Sun : Moon, action: toggleTheme, keywords: ['theme', 'dark', 'light', 'mode'] },
+    { id: 'theme', label: `Switch to ${theme !== 'light' ? 'Light' : 'Dark'} Mode`, icon: theme !== 'light' ? Sun : Moon, action: toggleTheme, keywords: ['theme', 'dark', 'light', 'mode'] },
     { id: 'github', label: 'Open GitHub', icon: Github, action: () => window.open('https://github.com/MayerS22'), keywords: ['github', 'code'] },
     { id: 'linkedin', label: 'Open LinkedIn', icon: Linkedin, action: () => window.open('https://www.linkedin.com/in/mayer-frieg-7a0368226/'), keywords: ['linkedin', 'social'] },
     { id: 'email', label: 'Send Email', icon: Mail, action: () => window.location.href = 'mailto:mayerfrieg@outlook.com', keywords: ['email', 'send', 'mail'] },
@@ -120,8 +120,7 @@ export default function CommandPalette() {
             role="dialog"
             aria-modal="true"
             aria-label="Command palette"
-            className="relative z-10 w-full max-w-lg rounded-2xl overflow-hidden shadow-2xl"
-            style={{ background: 'var(--bg-secondary)', border: '1px solid var(--glass-border)' }}
+            className="glass-panel relative z-10 w-full max-w-lg rounded-2xl overflow-hidden"
             initial={{ scale: 0.95, y: -20 }}
             animate={{ scale: 1, y: 0 }}
             exit={{ scale: 0.95, y: -20 }}

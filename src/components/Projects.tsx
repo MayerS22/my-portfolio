@@ -1,330 +1,198 @@
 'use client'
 
-import { useRef, useState, useMemo, useCallback } from 'react'
-import { Github, ExternalLink, ArrowUpRight } from 'lucide-react'
 import Image from 'next/image'
-import ProjectDetailModal, { Project } from './ProjectDetailModal'
-import SectionHeading from './scroll/SectionHeading'
-import { gsap, ScrollTrigger, useGSAP, MQ } from '@/lib/gsap'
+import { useRef } from 'react'
+import { ArrowUpRight, Github } from 'lucide-react'
+import { gsap, MQ, ScrollTrigger, useGSAP } from '@/lib/gsap'
+import { cn } from '@/lib/utils'
 
+/**
+ * What plays inside the frame. `page`: one long web page cut in slices, scrolled continuously.
+ * `desktop` and `phone`: whole app screens, one after the other. `w` and `h` are the size of one picture.
+ */
+interface Screen { kind: 'page' | 'desktop' | 'phone'; url?: string; w: number; h: number; shots: string[] }
+
+interface Project {
+  id: number
+  title: string
+  description: string
+  technologies: string[]
+  liveUrl: string
+  githubUrl: string
+  /** `tile` is the logo's own background colour; `width` is how much of the tile it fills (100% = a full-bleed picture). */
+  logo: { src: string; tile: string; width: string }
+  screen?: Screen
+}
+
+const shots = (name: string, count: number) => Array.from({ length: count }, (_, i) => `/images/live/${name}-${i + 1}.webp`)
+
+/** The three SafetyZone products have their own scenes in Freelance, so they are not repeated here. */
 const projects: Project[] = [
-  { id: 1, title: "Grace App", description: "AI-powered practice-management SaaS for Canadian mental-health professionals. Built most of the UI and API integration, owned the appointment-scheduling module (availability checks, conflict detection), booking links and waitlist, and built AI features: live session transcription and AI session summaries using OpenAI and Gemini on an event-driven Google Cloud pipeline.", image: "/images/GraceApp.png", images: ["/images/GraceApp.png"], technologies: ["Next.js", "NestJS", "TypeScript", "PostgreSQL", "Redis", "Python", "GCP", "OpenAI", "Gemini"], githubUrl: "#", liveUrl: "https://www.joingrace.ai/en/", category: "Full-Stack" },
-  { id: 2, title: "MayerHub", description: "My all-in-one personal life manager: tasks, finances, calendar, notes, journal, health and reports, with AI-powered features like a smart food tracker and expense tracking. Shipped as a web app plus desktop installers for Windows, macOS and Linux on one shared backend.", image: "/images/MayerHub.png", images: ["/images/MayerHub.png"], technologies: ["Next.js", "TypeScript", "AI APIs", "Desktop"], githubUrl: "#", liveUrl: "https://mayer-rise-up.vercel.app", category: "Full-Stack" },
-  { id: 3, title: "SafetyZone Consumer Website", description: "Modern consumer-facing website with real-time safety reporting and emergency services integration.", image: "/images/SaftyZoneprovider/SaftyZone.png", images: ["/images/SaftyZoneprovider/SaftyZone.png", "/images/safetyZoneWebsite/1.png", "/images/safetyZoneWebsite/2.png", "/images/safetyZoneWebsite/3.png", "/images/safetyZoneWebsite/4.png", "/images/safetyZoneWebsite/5.png"], technologies: ["Next.js", "React", "TypeScript", "Tailwind CSS"], githubUrl: "#", liveUrl: "https://safetyzoone.com/", category: "Frontend" },
-  { id: 4, title: "AutoInsight", description: "Graduation project (A+): a platform that turns company data into cleaned datasets, ML forecasts and chatbot answers for layoff planning. I built the frontend dashboard in a 5-person team.", image: "/images/AutoInsight.png", images: ["/images/AutoInsight.png"], technologies: ["React", "Vite", "Python", "ML"], githubUrl: "https://github.com/MayerS22/AutoInsight", liveUrl: "#", category: "Full-Stack" },
-  { id: 5, title: "Mini-Instapay", description: "Microservices P2P payment platform with JWT auth, transaction history, RabbitMQ-driven notifications and financial reports. I built the React/Tailwind frontend in a 4-person team.", image: "/images/MiniInstapay.png", images: ["/images/MiniInstapay.png"], technologies: ["React", "Tailwind CSS", "Node.js", "MongoDB", "RabbitMQ", "Docker"], githubUrl: "#", liveUrl: "#", category: "Full-Stack" },
-  { id: 6, title: "SafetyZone Provider App", description: "Mobile app for SafetyZone providers with real-time incident management, emergency response coordination, and communication with dispatch center.", image: "/images/SaftyZoneprovider/SaftyZone.png", images: ["/images/SaftyZoneprovider/HomePage.png", "/images/SaftyZoneprovider/BasicInfo.png", "/images/SaftyZoneprovider/chats.png", "/images/SaftyZoneprovider/Offers.png", "/images/SaftyZoneprovider/PendingScreen.png"], technologies: ["Flutter", "Firebase", "Dart", "Socket.io"], githubUrl: "#", liveUrl: "#", category: "Mobile" },
-  { id: 7, title: "SafetyZone Consumer App", description: "Mobile app for SafetyZone consumers with real-time safety reporting, emergency services, and incident tracking.", image: "/images/safetyZoneConsumer/0.png", images: ["/images/safetyZoneConsumer/0.png", "/images/safetyZoneConsumer/1.png", "/images/safetyZoneConsumer/2.png", "/images/safetyZoneConsumer/3.png", "/images/safetyZoneConsumer/4.png", "/images/safetyZoneConsumer/5.png"], technologies: ["Flutter", "Firebase", "Dart", "REST APIs"], githubUrl: "#", liveUrl: "#", category: "Mobile" },
-  { id: 8, title: "Speedo Transfer", description: "Money-transfer app built during my Banque Misr internship. I built the frontend with my team: screens, UI components and navigation in Jetpack Compose, connected to REST APIs.", image: "/images/Speedo.png", images: ["/images/Speedo.png"], technologies: ["Kotlin", "Jetpack Compose", "Material Design", "REST APIs"], githubUrl: "https://github.com/MayerS22/speedoo", liveUrl: "#", category: "Mobile" },
-  { id: 9, title: "Checko", description: "Full-stack mobile todo with intelligent insights.", image: "/images/Checko/checko-1.jpeg", images: ["/images/Checko/checko-1.jpeg", "/images/Checko/checko-2.jpeg"], technologies: ["React Native", "Firebase", "TypeScript"], githubUrl: "https://github.com/MayerS22/Checko", liveUrl: "#", category: "Mobile" },
-  { id: 10, title: "E-Commerce", description: "Mobile e-commerce with real-time data.", image: "/images/ecommerce-app.jpg", images: ["/images/ecommerce-app.jpg"], technologies: ["Flutter", "Firebase", "Dart"], githubUrl: "https://github.com/MayerS22/E-commerce-Mobile-App", liveUrl: "#", category: "Mobile" }
+  { id: 1, screen: { kind: 'page', url: 'graceehr.com', w: 1190, h: 2535, shots: shots('grace', 2) }, logo: { src: '/images/logos/grace.svg', tile: '#142a1f', width: '72%' }, title: "Grace App", description: "AI-powered practice-management SaaS for Canadian mental-health professionals. Built most of the UI and API integration, owned the appointment-scheduling module (availability checks, conflict detection), booking links and waitlist, and built AI features: live session transcription and AI session summaries using OpenAI and Gemini on an event-driven Google Cloud pipeline.", technologies: ["Next.js", "NestJS", "TypeScript", "PostgreSQL", "Redis", "Python", "GCP", "OpenAI", "Gemini"], githubUrl: "#", liveUrl: "https://www.graceehr.com/" },
+  { id: 2, screen: { kind: 'desktop', url: 'MayerHub', w: 1800, h: 1125, shots: shots('mayerhub', 5) }, logo: { src: '/images/logos/mayerhub.png', tile: '#010407', width: '84%' }, title: "MayerHub", description: "My all-in-one personal life manager: tasks, finances, calendar, notes, journal, health and reports, with AI-powered features like a smart food tracker and expense tracking. Shipped as a web app plus desktop installers for Windows, macOS and Linux on one shared backend.", technologies: ["Next.js", "TypeScript", "AI APIs", "Desktop"], githubUrl: "#", liveUrl: "https://mayer-rise-up.vercel.app" },
+  { id: 4, screen: { kind: 'page', url: 'AutoInsight', w: 1265, h: 1815, shots: shots('autoinsight', 2) }, logo: { src: '/images/logos/autoinsight.png', tile: '#ffffff', width: '84%' }, title: "AutoInsight", description: "Graduation project (A+): a platform that turns company data into cleaned datasets, ML forecasts and chatbot answers for layoff planning. I built the frontend dashboard in a 5-person team.", technologies: ["React", "Vite", "Python", "ML"], githubUrl: "https://github.com/MayerS22/AutoInsight", liveUrl: "#" },
+  { id: 5, logo: { src: '/images/logos/mini-instapay.svg', tile: '#ffffff', width: '38%' }, title: "Mini-Instapay", description: "Microservices P2P payment platform with JWT auth, transaction history, RabbitMQ-driven notifications and financial reports. I built the React/Tailwind frontend in a 4-person team.", technologies: ["React", "Tailwind CSS", "Node.js", "MongoDB", "RabbitMQ", "Docker"], githubUrl: "#", liveUrl: "#" },
+  { id: 8, screen: { kind: 'phone', w: 540, h: 1140, shots: shots('speedo', 5) }, logo: { src: '/images/logos/speedo.png', tile: '#673a44', width: '40%' }, title: "Speedo Transfer", description: "Money-transfer app built during my Banque Misr internship. I built the frontend with my team: screens, UI components and navigation in Jetpack Compose, connected to REST APIs.", technologies: ["Kotlin", "Jetpack Compose", "Material Design", "REST APIs"], githubUrl: "https://github.com/MayerS22/speedoo", liveUrl: "#" },
+  { id: 9, screen: { kind: 'phone', w: 540, h: 1200, shots: shots('checko', 5) }, logo: { src: '/images/logos/checko.png', tile: '#ffffff', width: '42%' }, title: "Checko", description: "Full-stack mobile todo with intelligent insights.", technologies: ["React Native", "Firebase", "TypeScript"], githubUrl: "https://github.com/MayerS22/Checko", liveUrl: "#" },
+  { id: 10, logo: { src: '/images/ecommerce-app.jpg', tile: '#ffffff', width: '100%' }, title: "E-Commerce", description: "Mobile e-commerce with real-time data.", technologies: ["Flutter", "Firebase", "Dart"], githubUrl: "https://github.com/MayerS22/E-commerce-Mobile-App", liveUrl: "#" },
 ]
 
-/** Shown as large case-study rows; everything else lives in the index list. */
-const FEATURED_IDS = [1, 2]
-const CATEGORIES = ['All', 'Full-Stack', 'Mobile', 'Frontend'] as const
+const live = projects.filter((p): p is Project & { screen: Screen } => Boolean(p.screen))
+const others = projects.filter((p) => !p.screen)
 
 const hasLink = (url?: string) => Boolean(url && url !== '#')
 
+/** The product's real logo, untouched, on its own background. */
+function LogoTile({ project, className }: { project: Project; className?: string }) {
+  const { src, tile, width } = project.logo
+  const bleed = width === '100%'
+  return (
+    <div className={cn('logo-tile', className)} style={{ background: tile }}>
+      <div className="relative" style={{ width, height: bleed ? '100%' : '76%' }}>
+        <Image src={src} alt={`${project.title} logo`} fill unoptimized={src.endsWith('.svg')} className={bleed ? 'object-cover' : 'object-contain'} sizes="(max-width: 1023px) 90vw, 40vw" />
+      </div>
+    </div>
+  )
+}
+
+function Details({ project }: { project: Project }) {
+  return (
+    <>
+      <p className="text-base leading-relaxed" style={{ color: 'var(--text-secondary)' }}>{project.description}</p>
+      <p className="mt-4 text-sm" style={{ color: 'var(--text-muted)' }}>{project.technologies.join(', ')}</p>
+      <div className="mt-6 flex flex-wrap items-center gap-3 empty:hidden">
+        {hasLink(project.liveUrl) && (
+          <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className="btn-primary btn-md">
+            Visit {project.title} <ArrowUpRight size={16} aria-hidden />
+          </a>
+        )}
+        {hasLink(project.githubUrl) && (
+          <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="btn-quiet btn-md">
+            <Github size={16} aria-hidden /> Source code
+          </a>
+        )}
+      </div>
+    </>
+  )
+}
+
+/** A browser, a desktop window or a phone with the real product inside. */
+function LiveScreen({ title, screen }: { title: string; screen: Screen }) {
+  const { kind, url, w, h, shots: pictures } = screen
+  return (
+    <div className={cn('live-frame', `live-frame--${kind}`)}>
+      {kind !== 'phone' && (
+        <div className="live-bar" aria-hidden>
+          <span /><span /><span />
+          <p>{url}</p>
+        </div>
+      )}
+      <div data-view className="live-view" style={kind === 'phone' ? { aspectRatio: `${w} / ${h}` } : undefined}>
+        <div data-strip className="live-strip">
+          {pictures.map((src, i) => (
+            <Image key={src} src={src} alt={i === 0 ? `${title}, the real product on screen` : ''} width={w} height={h} unoptimized loading="lazy" />
+          ))}
+        </div>
+      </div>
+      <i data-thumb className="live-thumb" aria-hidden />
+    </div>
+  )
+}
+
 /**
- * Chapter 06. Featured work as alternating case-study rows (image wipes open, drifts with
- * the scroll), then a filterable index — on desktop, hovering a row floats its preview
- * image after the cursor.
+ * One held scene per product: the page's own scroll drives the product on screen.
+ * Phones play it while the frame passes by. Under reduced motion the frame scrolls by hand.
  */
 export default function Projects() {
   const ref = useRef<HTMLElement>(null)
-  const previewRef = useRef<HTMLDivElement>(null)
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null)
-  const [isModalOpen, setIsModalOpen] = useState(false)
-  const [activeCategory, setActiveCategory] = useState<(typeof CATEGORIES)[number]>('All')
-  const [hovered, setHovered] = useState<Project | null>(null)
 
-  const openProjectModal = useCallback((project: Project) => {
-    setSelectedProject(project)
-    setIsModalOpen(true)
-  }, [])
-
-  const closeProjectModal = useCallback(() => {
-    setIsModalOpen(false)
-    setSelectedProject(null)
-  }, [])
-
-  const featured = useMemo(() => projects.filter((p) => FEATURED_IDS.includes(p.id)), [])
-  const rest = useMemo(() => {
-    const others = projects.filter((p) => !FEATURED_IDS.includes(p.id))
-    return activeCategory === 'All' ? others : others.filter((p) => p.category === activeCategory)
-  }, [activeCategory])
-
-  // Featured rows: image frame wipes open on enter, image drifts inside it (scrub), copy rises.
   useGSAP(() => {
-    const mm = gsap.matchMedia()
-    mm.add(MQ.motion, () => {
-      gsap.utils.toArray<HTMLElement>('[data-feat]').forEach((row) => {
-        const frame = row.querySelector('[data-feat-frame]')
-        const img = row.querySelector('[data-feat-img]')
-        gsap.fromTo(frame,
-          { clipPath: 'inset(12% 12% 12% 12% round 24px)' },
-          { clipPath: 'inset(0% 0% 0% 0% round 24px)', ease: 'none', scrollTrigger: { trigger: row, start: 'top 90%', end: 'top 35%', scrub: true } })
-        gsap.fromTo(img, { yPercent: -5, scale: 1.12 }, {
-          yPercent: 5, scale: 1.04, ease: 'none',
-          scrollTrigger: { trigger: row, start: 'top bottom', end: 'bottom top', scrub: true },
-        })
-        gsap.from(row.querySelectorAll('[data-feat-copy] > *'), {
-          y: 40, opacity: 0, duration: 1, stagger: 0.08,
-          scrollTrigger: { trigger: row, start: 'top 70%', toggleActions: 'play none none reverse' },
-        })
+    const scenes = gsap.utils.toArray<HTMLElement>('[data-live]').map((el) => ({
+      el,
+      kind: el.dataset.live as Screen['kind'],
+      view: el.querySelector<HTMLElement>('[data-view]')!,
+      strip: el.querySelector<HTMLElement>('[data-strip]')!,
+      thumb: el.querySelector<HTMLElement>('[data-thumb]')!,
+      frame: el.querySelector<HTMLElement>('.live-frame')!,
+    }))
+    type Scene = (typeof scenes)[number]
+
+    // Fetch a product's pictures shortly before it arrives, so none pops in while it plays.
+    scenes.forEach(({ el, strip }) => {
+      ScrollTrigger.create({
+        trigger: el, start: 'top bottom+=1500', once: true,
+        onEnter: () => strip.querySelectorAll('img').forEach((img) => { img.loading = 'eager' }),
       })
     })
-  }, { scope: ref })
 
-  // Index rows: re-created on filter change so new rows get their own reveal.
-  useGSAP(() => {
-    const mm = gsap.matchMedia()
-    mm.add(MQ.motion, () => {
-      const rows = gsap.utils.toArray<HTMLElement>('[data-idx-row]')
-      gsap.set(rows, { opacity: 0, y: 30 })
-      gsap.set('[data-idx-line]', { scaleX: 0 })
-      ScrollTrigger.batch(rows, {
-        start: 'top 94%',
-        onEnter: (batch) => {
-          gsap.to(batch, { opacity: 1, y: 0, duration: 0.9, stagger: 0.07, overwrite: true })
-          gsap.to(batch.map((r) => r.querySelector('[data-idx-line]')), { scaleX: 1, duration: 1.2, stagger: 0.07, ease: 'expo.inOut' })
-        },
-      })
-    })
-  }, { scope: ref, dependencies: [activeCategory], revertOnUpdate: true })
+    const distance = ({ kind, view, strip }: Scene) =>
+      Math.max(0, kind === 'phone' ? strip.scrollWidth - view.clientWidth : strip.offsetHeight - view.clientHeight)
 
-  // Floating preview that trails the cursor over the index (desktop pointer only).
-  useGSAP(() => {
-    const mm = gsap.matchMedia()
-    mm.add(MQ.pointerMotion, () => {
-      const preview = previewRef.current!
-      const list = ref.current!.querySelector<HTMLElement>('[data-idx-list]')!
-      const xTo = gsap.quickTo(preview, 'x', { duration: 0.6, ease: 'power3' })
-      const yTo = gsap.quickTo(preview, 'y', { duration: 0.6, ease: 'power3' })
-      const rTo = gsap.quickTo(preview, 'rotation', { duration: 0.8, ease: 'power3' })
-      let lastX = 0
-      const onMove = (e: PointerEvent) => {
-        xTo(e.clientX); yTo(e.clientY)
-        rTo(gsap.utils.clamp(-10, 10, (e.clientX - lastX) * 0.6))
-        lastX = e.clientX
+    /** The product's own movement: one steady scroll for a web page, screen by screen for an app. */
+    const play = (scene: Scene, scrollTrigger: ScrollTrigger.Vars, limit = () => Infinity) => {
+      const { kind, strip, thumb } = scene
+      const tl = gsap.timeline({ scrollTrigger: { ...scrollTrigger, scrub: true, invalidateOnRefresh: true }, defaults: { ease: 'none' } })
+      if (kind === 'page') {
+        tl.to(strip, { y: () => -Math.min(distance(scene), limit()), duration: 1 })
+      } else {
+        const last = strip.children.length - 1
+        for (let i = 1; i <= last; i++) {
+          tl.to(strip, { [kind === 'phone' ? 'x' : 'y']: () => (-distance(scene) * i) / last, duration: 1, ease: 'power2.inOut' }, (i - 1) * 1.6 + 0.4)
+        }
+        tl.to({}, { duration: 0.4 })
       }
-      const show = () => gsap.to(preview, { autoAlpha: 1, scale: 1, duration: 0.45, ease: 'expo.out' })
-      const hide = () => gsap.to(preview, { autoAlpha: 0, scale: 0.6, duration: 0.35, ease: 'power3.in' })
-      list.addEventListener('pointermove', onMove)
-      list.addEventListener('pointerenter', show)
-      list.addEventListener('pointerleave', hide)
+      tl.fromTo(thumb, { scaleY: 0.04 }, { scaleY: 1, duration: tl.duration() }, 0)
+    }
+
+    const mm = gsap.matchMedia()
+    mm.add(MQ.desktopMotion, () => {
+      const travel = (s: Scene) =>
+        s.kind === 'page' ? Math.min(distance(s), window.innerHeight * 2.8) : (s.strip.children.length - 1) * window.innerHeight * 0.6
+      const size = () => scenes.forEach((s) => { s.el.style.height = `${window.innerHeight + travel(s)}px` })
+      size()
+      ScrollTrigger.addEventListener('refreshInit', size)
+      scenes.forEach((s) => {
+        play(s, { trigger: s.el, start: 'top top', end: 'bottom bottom' })
+        gsap.fromTo(s.frame, { y: 90, scale: 0.94 }, { y: 0, scale: 1, ease: 'none', scrollTrigger: { trigger: s.el, start: 'top 85%', end: 'top top', scrub: true } })
+      })
       return () => {
-        list.removeEventListener('pointermove', onMove)
-        list.removeEventListener('pointerenter', show)
-        list.removeEventListener('pointerleave', hide)
+        ScrollTrigger.removeEventListener('refreshInit', size)
+        scenes.forEach((s) => { s.el.style.height = '' })
       }
+    })
+    mm.add(MQ.mobileMotion, () => {
+      scenes.forEach((s) => play(s, { trigger: s.view, start: 'top 75%', end: 'bottom 15%' }, () => s.view.clientHeight * 3))
     })
   }, { scope: ref })
 
   return (
-    <section id="projects" ref={ref} className="section relative">
-      <div className="container-content">
-        <SectionHeading index="06" eyebrow="Portfolio" title="Featured" accent="Projects" intro="A showcase of my recent work." />
+    <section id="projects" ref={ref} className="relative" aria-labelledby="projects-title">
+      <h2 id="projects-title" className="sr-only">Projects</h2>
 
-        {/* ── Featured case studies ── */}
-        <div className="space-y-24 sm:space-y-32 mb-28 sm:mb-36">
-          {featured.map((project, i) => {
-            const flip = i % 2 === 1
-            return (
-              <article key={project.id} data-feat className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-                <button
-                  type="button"
-                  data-feat-frame
-                  data-cursor="Open"
-                  onClick={() => openProjectModal(project)}
-                  className={`group relative block w-full aspect-[16/10] overflow-hidden rounded-3xl lg:col-span-7 ${flip ? 'lg:order-2' : ''}`}
-                  style={{ background: 'var(--bg-tertiary)' }}
-                  aria-label={`Open ${project.title} details`}
-                >
-                  <Image
-                    data-feat-img
-                    src={project.image}
-                    alt={`${project.title} screenshot`}
-                    fill
-                    className="object-cover object-top"
-                    sizes="(max-width: 1024px) 100vw, 58vw"
-                  />
-                  {/* Palette duotone: tints the screenshot to the accent hue; lifts on hover/focus */}
-                  <span
-                    aria-hidden
-                    className="absolute inset-0 mix-blend-color transition-opacity duration-700 group-hover:opacity-0 group-focus-visible:opacity-0"
-                    style={{ background: 'var(--accent-primary)' }}
-                  />
-                </button>
-
-                <div data-feat-copy className={`lg:col-span-5 ${flip ? 'lg:order-1' : ''}`}>
-                  <div className="flex items-center gap-3 mb-5">
-                    <span className="font-mono text-sm tabular-nums" style={{ color: 'var(--accent-primary)' }}>
-                      {String(i + 1).padStart(2, '0')}
-                    </span>
-                    <span className="h-px w-10" style={{ background: 'var(--card-border)' }} />
-                    <span className="eyebrow">{project.category}</span>
-                  </div>
-                  <h3 className="heading-display mb-5" style={{ fontSize: 'clamp(2.25rem, 4.5vw, 3.75rem)', color: 'var(--text-primary)' }}>
-                    {project.title}
-                  </h3>
-                  <p className="text-base leading-relaxed mb-6" style={{ color: 'var(--text-secondary)' }}>
-                    {project.description}
-                  </p>
-                  <ul className="flex flex-wrap gap-x-4 gap-y-2 mb-8">
-                    {project.technologies.map((tech) => (
-                      <li key={tech} className="font-mono text-xs uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                        {tech}
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="flex flex-wrap items-center gap-3">
-                    {hasLink(project.liveUrl) && (
-                      <a
-                        href={project.liveUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold transition-transform hover:-translate-y-0.5"
-                        style={{ background: 'var(--accent-gradient)' }}
-                      >
-                        Visit live <ArrowUpRight size={15} />
-                      </a>
-                    )}
-                    {hasLink(project.githubUrl) && (
-                      <a
-                        href={project.githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold"
-                        style={{ border: '1px solid var(--glass-border)', color: 'var(--text-primary)' }}
-                      >
-                        <Github size={15} /> Code
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => openProjectModal(project)}
-                      className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold"
-                      style={{ border: '1px solid var(--glass-border)', color: 'var(--text-primary)' }}
-                    >
-                      Details
-                    </button>
-                  </div>
-                </div>
-              </article>
-            )
-          })}
-        </div>
-
-        {/* ── Index ── */}
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 mb-8">
-          <h3 className="heading-display text-3xl sm:text-4xl" style={{ color: 'var(--text-primary)' }}>
-            More work <span className="font-mono text-base align-top" style={{ color: 'var(--text-muted)' }}>({String(rest.length).padStart(2, '0')})</span>
-          </h3>
-          <div role="group" aria-label="Filter projects" className="inline-flex flex-wrap p-1 rounded-full self-start" style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
-            {CATEGORIES.map((category) => {
-              const active = activeCategory === category
-              return (
-                <button
-                  key={category}
-                  onClick={() => setActiveCategory(category)}
-                  aria-pressed={active}
-                  className="px-4 py-2 rounded-full text-sm font-medium transition-colors"
-                  style={active ? { background: 'var(--accent-gradient)' } : { color: 'var(--text-secondary)' }}
-                >
-                  {category}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <ul data-idx-list className="relative border-t" style={{ borderColor: 'var(--card-border)' }}>
-          {rest.map((project, i) => (
-            <li key={project.id} data-idx-row className="relative">
-              <span data-idx-line className="absolute left-0 right-0 bottom-0 h-px origin-left" style={{ background: 'var(--card-border)' }} />
-              <div
-                role="button"
-                tabIndex={0}
-                data-cursor="View"
-                onClick={() => openProjectModal(project)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProjectModal(project) } }}
-                onPointerEnter={() => setHovered(project)}
-                aria-label={`Open ${project.title} details`}
-                className="group grid grid-cols-[auto_1fr_auto] lg:grid-cols-[3rem_1.4fr_1fr_8rem_auto] items-center gap-4 lg:gap-6 py-6 sm:py-7 cursor-pointer outline-none focus-visible:bg-[color:var(--glass-bg)]"
-              >
-                <span className="hidden lg:block font-mono text-xs tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                  {String(i + 1).padStart(2, '0')}
-                </span>
-                {/* Mobile thumbnail */}
-                <span className="lg:hidden relative w-14 h-14 rounded-xl overflow-hidden" style={{ background: 'var(--bg-tertiary)' }}>
-                  <Image src={project.image} alt="" fill className="object-cover" sizes="56px" />
-                </span>
-                <span className="min-w-0">
-                  <span
-                    className="block heading-display transition-[transform,color] duration-500 group-hover:translate-x-3"
-                    style={{ fontSize: 'clamp(1.4rem, 3vw, 2.5rem)', color: 'var(--text-primary)' }}
-                  >
-                    {project.title}
-                  </span>
-                  <span className="lg:hidden block eyebrow mt-1">{project.category}</span>
-                </span>
-                <span className="hidden lg:block text-sm truncate" style={{ color: 'var(--text-muted)' }}>
-                  {project.technologies.slice(0, 3).join(' · ')}
-                </span>
-                <span className="hidden lg:block eyebrow">{project.category}</span>
-                <span className="flex items-center gap-2">
-                  {hasLink(project.githubUrl) && (
-                    <a
-                      href={project.githubUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-10 h-10 rounded-full flex items-center justify-center"
-                      style={{ border: '1px solid var(--glass-border)', color: 'var(--text-secondary)' }}
-                      aria-label={`${project.title} source code on GitHub`}
-                    >
-                      <Github size={16} />
-                    </a>
-                  )}
-                  {hasLink(project.liveUrl) && (
-                    <a
-                      href={project.liveUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-10 h-10 rounded-full flex items-center justify-center"
-                      style={{ border: '1px solid var(--glass-border)', color: 'var(--text-secondary)' }}
-                      aria-label={`${project.title} live site`}
-                    >
-                      <ExternalLink size={15} />
-                    </a>
-                  )}
-                  <span
-                    className="w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-500 group-hover:rotate-45"
-                    style={{ background: 'var(--glass-bg)', color: 'var(--text-primary)' }}
-                  >
-                    <ArrowUpRight size={16} />
-                  </span>
-                </span>
+      <div data-shape="field" data-dim="0.35">
+        {live.map((p) => (
+          <article key={p.id} data-live={p.screen.kind} className="live">
+            <div className={cn('live-pin', p.screen.kind === 'phone' && 'live-pin--phone')}>
+              <div className="live-copy">
+                <LogoTile project={p} className="live-logo" />
+                <h3 className="film-title mb-5">{p.title}</h3>
+                <Details project={p} />
               </div>
-            </li>
+              <LiveScreen title={p.title} screen={p.screen} />
+            </div>
+          </article>
+        ))}
+
+        <div className="container-content section grid gap-x-12 gap-y-16 md:grid-cols-2">
+          {others.map((p) => (
+            <article key={p.id}>
+              <LogoTile project={p} />
+              <h3 className="mb-4 mt-7 text-3xl font-semibold tracking-tight" style={{ color: 'var(--text-primary)' }}>{p.title}</h3>
+              <Details project={p} />
+            </article>
           ))}
-        </ul>
+        </div>
       </div>
-
-      {/* Cursor-following preview (desktop) */}
-      <div
-        ref={previewRef}
-        aria-hidden
-        className="invisible fixed left-0 top-0 z-40 pointer-events-none -ml-[150px] -mt-[100px] w-[300px] h-[200px] rounded-2xl overflow-hidden scale-50"
-        style={{ background: 'var(--bg-tertiary)', boxShadow: '0 30px 60px -20px rgba(0,0,0,0.5)' }}
-      >
-        {hovered && <Image key={hovered.id} src={hovered.image} alt="" fill className="object-cover object-top" sizes="300px" />}
-      </div>
-
-      <ProjectDetailModal project={selectedProject} isOpen={isModalOpen} onClose={closeProjectModal} />
     </section>
   )
 }

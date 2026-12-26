@@ -6,8 +6,8 @@ Personal portfolio website for **Mayer Frieg**, a Full-Stack Developer based in 
 
 - **Live URL:** https://mayerfrieg.dev
 - **Deployment:** Vercel
-- **Font:** Space Grotesk (display) + Geist Sans (body/UI) + Geist Mono (labels)
-- **Direction:** Editorial scroll-story — Aqua Nebula palette (midnight abyss, atlantic steel, tidepool teal, summer surf, glacier mist); dark default, light supported. Every section is a GSAP ScrollTrigger "chapter".
+- **Font:** Geist Sans (everything) + Geist Mono (small labels)
+- **Direction:** A fixed stage. One cloud of dots (three.js) morphs into a new object for each full-screen chapter. Darkened slate and sand palette; dark default, white-and-slate light theme, monochrome preview at `?theme=black`.
 
 ---
 
@@ -20,7 +20,8 @@ Personal portfolio website for **Mayer Frieg**, a Full-Stack Developer based in 
 | Styling | Tailwind CSS v4, CSS-variable design tokens (`@theme` + `:root`/`[data-theme]`) |
 | Animations | GSAP 3 + ScrollTrigger (scroll-linked / scrubbed / pinned) · Framer Motion (entrances, hover, modals) |
 | Smooth scroll | Lenis driven by `gsap.ticker` + `ScrollTrigger.update` (`SmoothScrollProvider`, auto-disabled under reduced-motion) |
-| Icons | lucide-react |
+| 3D | three.js (`components/stage`), one draw call, lazy-loaded after first paint |
+| Icons | lucide-react, @phosphor-icons/react |
 | Utilities | clsx, tailwind-merge |
 
 ---
@@ -48,12 +49,12 @@ src/
 │   └── globals.css         # Theme tokens (@theme + :root/[data-theme]), utilities, editorial type scale
 ├── components/
 │   ├── Header.tsx          # Fixed nav, scroll detection, active-section tracking, focus-trapped mobile menu
-│   ├── Hero.tsx            # Two-column (text + photo), oversized split name, parallax, MagneticButton CTAs
-│   ├── About.tsx           # Editorial bio, "currently building" card, stat counters
-│   ├── Skills.tsx          # SIGNATURE: pinned horizontal-scroll oversized type (desktop) / grid (mobile, reduced-motion)
-│   ├── Experience.tsx      # Education, work timeline, grouped certs/courses (large issuers collapse to a list)
-│   ├── Freelance.tsx       # SafetyZone case study (3 deliverables) + AnimatedModal carousel
-│   ├── Projects.tsx        # Category-filtered bento grid + ProjectDetailModal
+│   ├── Hero.tsx            # Signature scene: headline, CTAs, proof
+│   ├── About.tsx           # Laptop scene: bio + stats
+│   ├── Skills.tsx          # Three scenes: browser, servers, database
+│   ├── Experience.tsx      # One scene per role + degree, then Credentials
+│   ├── Freelance.tsx       # SafetyZone case study (4 deliverables) + AnimatedModal carousel
+│   ├── Projects.tsx        # Real products scrolling live inside frames
 │   ├── Contact.tsx         # Email/CV CTAs, info row, social links, confetti
 │   ├── Footer.tsx          # Quick nav + social echo, Lenis back-to-top
 │   ├── ThemeProvider.tsx   # Dark/light theme context + localStorage (renders immediately; FOUC handled in layout)
@@ -61,10 +62,11 @@ src/
 │   ├── CommandPalette.tsx  # ⌘K palette (combobox/listbox semantics, focus-trapped)
 │   ├── ProjectDetailModal.tsx # Carousel modal + keyboard nav
 │   ├── ScrollProgress.tsx  # Top scroll-progress bar (token-driven)
-│   ├── BackToTop.tsx       # Lenis scroll-to-top
+│   ├── BackToTop.tsx       # Shown on the way up; ring = position; uses useTravel
 │   ├── TextReveal.tsx      # Slide-up + fade (view-toggle)
-│   ├── Credentials.tsx     # Certifications & courses ledger (used inside Experience)
+│   ├── Credentials.tsx     # Rosette scene + certificate wall
 │   ├── Testimonials.tsx
+│   ├── stage/              # The dot stage: Stage, scene, shapes, Chapter
 │   ├── scroll/             # GSAP scroll/pointer pieces
 │   │   ├── SectionHeading.tsx   # "0N — eyebrow" + SplitText char/word mask reveal + scrubbed rule
 │   │   ├── VelocityMarquee.tsx  # Text strip; speed/direction/skew follow scroll velocity
@@ -83,19 +85,23 @@ src/
     └── confetti.ts         # confettiBurst()
 ```
 
+### The Stage (`components/stage/`)
+
+- `Stage.tsx`: fixed canvas + playhead. Reads every visible `[data-shape]` element in page order as a chapter (`data-side`, `data-dim`). Scroll sets the target, a damped playhead moves the dots.
+- `scene.ts`: renderer and shaders. All shapes share one dot count, so a morph only changes uniforms. Shapes are built and uploaded in idle time (`warm`).
+- `shapes.ts`: procedural models (`SHAPES`). Add a shape = add its name + a `case` returning parts.
+- `Chapter.tsx`: full-screen scene layout (CSS sticky, copy on one half, object on the other; stacked on phones).
+- `signature` (hero, contact): "Mayer Frieg" in Mrs Saint Delafield (`fonts.ts`), sampled from a canvas. The vertex shader treats it as sand: blows in, ripples, a gust every 8 s. No photo of Mayer anywhere on the site, by request.
+- Without WebGL: `html[data-stage="off"]` shows the name as plain type. Reduced motion: shapes snap, no drift.
+
 ### Page Section Order (top to bottom)
 
-1. **Header** — Fixed; GSAP entrance; **hides on scroll down, returns on scroll up** (ScrollTrigger direction). Active section computed from rects (pin-safe). Desktop nav labels scramble on hover (ScrambleText). Mobile menu is a focus-trapped `role="dialog"`.
-2. **Hero** (01) — Split name "Mayer / Frieg" with the portrait between them. Desktop: **pinned** for +140%; the scroll splits the name apart, recedes the portrait and reveals the tagline word by word. Mouse parallax on name/photo. Mobile: stacked, no pin.
-   - Velocity marquee between Hero and About.
-3. **About** (02) — Bio statement whose words light up as you scroll (scrubbed SplitText), detail row + "currently building" card, stats grid with count-up on enter.
-4. **Skills** (03) — GSAP **pinned horizontal track** (desktop): category panels slide sideways, ghost outline word, counter + progress HUD, row reveals via `containerAnimation`. Mobile: grid with batch reveals.
-5. **Experience** (04) — Sticky role panel (index, logo, company, period) that follows the role in view + self-drawing timeline; education card; **Credentials ledger** (`Credentials.tsx`): sticky summary (counts, segmented filter, issuer logos) + year-grouped rows, row click opens the certificate `AnimatedModal`.
-6. **Freelance** (05) — SafetyZone case study intro + **stacking sticky cards** (each card scales back/dims as the next slides over) + `AnimatedModal` carousel.
-7. **Projects** (06) — Two **featured case-study rows** (Grace, MayerHub; `FEATURED_IDS`) with clip-path wipe + image parallax (accent duotone tint → full color on hover); then a filterable **index list** with a cursor-following preview image (desktop) / thumbnails (mobile). `ProjectDetailModal`.
-   - Outline velocity marquee before Contact.
-8. **Contact** (07) — Giant "Get In Touch" mailto CTA scaled by scroll, email/CV cards, info row, socials, confetti.
-9. **Footer** — Nav + socials + back-to-top, oversized wordmark that rises with the scroll.
+1. **Header**: floating nav, hides on scroll down.
+2. **Hero** sand signature · **About** laptop and coffee · **Skills** browser, servers, database.
+3. **Experience**: `queensoft` (its logo mark as coloured sand), then **Freelance** (SafetyZone, also a current job, passed to Experience as children): `flame` logo scene and one row per product, each held while scroll moves its screenshots sideways (swipeable on phones and under reduced motion). Then `cmf`, `msp`, `cmf` again, `university` (real logos as sand) and **Credentials**: rosette scene + wall of certificates (click opens).
+   Logo shapes read `public/images/logos/*.png` (paths in `LOGOS`) and keep their own colours; near-black parts (dark theme) and white parts (light theme) switch to the page ink (`uNight`). Add one = PNG with transparent paper + a line in `LOGOS` (`shapes.ts`). Detailed emblems use `life: 5` (even grid, no movement).
+4. **Projects**: one held scene per product (`data-live`); page scroll plays the real product inside a browser (`page`: long page slices), desktop window or phone (`desktop`/`phone`: screen by screen). The copy alternates left and right. Pictures in `public/images/live/*.webp`. MayerHub screens use sample data only. Projects without screens (Mini-Instapay, E-Commerce) show their logo at the end. SafetyZone products live in Freelance only.
+5. **Contact**: `globe` (land mask `public/images/stage/land.png`, routes from Cairo) beside a one-sentence form that writes an email, then plain large links beside the signature. **Footer**.
 
 ### Dynamic Imports
 
@@ -105,34 +111,17 @@ src/
 
 ## Design System
 
-### Visual Direction — Aqua Nebula
+### Visual Direction: Slate and Sand
 
-Midnight-abyss backbone, glacier-mist text, surf/tidepool accents used sparingly (dots, rules, accent words). Subtle animated film grain (`body::after`, `--grain-opacity`).
-Palette: Midnight Abyss `#061826` · Atlantic Steel `#1C4E75` · Tidepool Teal `#2FA0C6` · Summer Surf `#58C9F3` · Glacier Mist `#BDE5FF`.
-Dark mode is the default; light mode is fully supported via the `[data-theme]` token swap in `globals.css`.
-
-```
-Dark (default)                            Light
-  --bg-primary:     #061826 (Midnight)     --bg-primary:     #eef7ff
-  --bg-secondary:   #0a2236                --bg-secondary:   #f6fbff
-  --text-primary:   #eef8ff                --text-primary:   #061826 (Midnight)
-  --text-secondary: #bde5ff (Glacier)      --text-secondary: #1c4e75 (Atlantic Steel)
-  --text-muted:     #7fa8c6                --text-muted:     #3d6a8e
-  --accent-primary: #58c9f3 (Summer Surf)  --accent-primary: #1c6f99 (deep Tidepool)
-  --accent-gradient: Glacier->Surf fill    --accent-gradient: Midnight->Atlantic fill   (buttons, badges, bars)
-  --accent-ink:     #061826                --accent-ink:     #eef7ff                    (text on fills)
-  --accent-text-gradient: Glacier->Surf (dark) / Atlantic->Tidepool (light), used by .text-gradient
-```
-
-**Fill rule:** any element whose inline style uses `--accent-gradient` automatically gets `--accent-ink` text (global rule in `globals.css`) — don't add `text-white` to fills.
-Semantic tokens (both themes): `--live` (green — "available/current"), `--warning`, `--info`.
-Cards: `var(--card-bg)` + `1px var(--card-border)`, hairline borders, minimal shadow. `.glass` (blur) is reserved for the header and overlays only, not default cards.
-`.dark-overlay` is **always dark** (white text sits on photos in both themes).
-**Rule:** prefer `var(--*)` tokens (or token classes via `@theme`) over hardcoded hex — color-mix is used for tinted accents so they adapt to theme.
+Palette: Slate `#222831` · Steel `#393E46` · Stone `#948979` · Sand `#DFD0B8`. The page background sits several steps darker (`#0f1216`); Slate and Steel are raised surfaces. All values are tokens in `globals.css`.
+**Fill rule:** any element whose inline style uses `--accent-gradient` automatically gets `--accent-ink` text.
+**Rule:** use `var(--*)` tokens, never hardcoded hex. The dots take their colour from `--text-primary`.
+**Images:** logos, certificates and screenshots keep their original colours; never apply grayscale, tint or blend filters.
+**Performance rules:** no full-page overlays (grain), no `backdrop-filter` over the stage, every ScrollTrigger uses `scrub: true` because Lenis is the only smoothing layer.
 
 ### Typography
 
-- Display face: **Space Grotesk** via `.font-display` / `.heading-display` (weight 700, letter-spacing -0.03em, line-height 0.98).
+- Scene titles: `.chapter-title` (weight 600, letter-spacing -0.045em, `clamp(2.5rem, 5vw, 5rem)`).
 - Hero: `var(--type-display)` = `clamp(2.75rem, 9vw, 8rem)` via `.text-clamp-hero`.
 - Section titles: `var(--type-section)` = `clamp(2rem, 5vw, 4rem)` via `.text-clamp-section`.
 - Eyebrow labels: `.eyebrow` (Geist Mono, uppercase, tracked 0.18em).
@@ -144,11 +133,12 @@ Cards: `var(--card-bg)` + `1px var(--card-border)`, hairline borders, minimal sh
   - **GSAP** owns everything tied to scroll or pointer: scrubbed timelines, pins, scroll events, SplitText, ScrambleText, cursor, parallax. Import from `@/lib/gsap` (registers ScrollTrigger, SplitText, ScrambleTextPlugin, useGSAP once; exports `gsap`, `ScrollTrigger`, `SplitText`, `useGSAP`, `MQ`). Always `useGSAP(..., { scope })` + `gsap.matchMedia()` with `MQ.motion` / `MQ.desktopMotion` / `MQ.mobileMotion` / `MQ.pointerMotion` so reduced-motion and cleanup are automatic.
   - **Framer Motion** owns hover/tap micro-interactions (`TiltCard`, `MagneticButton`), header mobile menu, and modals (`AnimatedModal`).
   - Never let both engines animate the same element's transform — GSAP targets a wrapper (`data-*` hook) around Framer elements.
-- **Pins:** Hero (desktop) and Skills (desktop). Freelance stacking and the Experience/Credentials panels use CSS `sticky` — their sections are `overflow-clip` (not `overflow-hidden`, which breaks sticky).
+- **Pins:** none in GSAP. Chapters, Projects and the Freelance rows use CSS `sticky`.
 - **Tailwind + GSAP media:** horizontal/pinned layouts use the literal `lg:motion-safe:` variant (must be literal — Tailwind can't see classes built from template strings).
 - **Gradient text + SplitText:** split gradient words by *word* with `wordsClass: 'text-gradient'` — per-char transforms break `background-clip: text`.
 - **Refresh:** `SmoothScrollProvider` calls `ScrollTrigger.refresh()` (debounced) whenever page height changes (lazy sections, images, filters). Filtered lists re-create their triggers via `useGSAP({ dependencies, revertOnUpdate: true })`.
 - **Shared variants** in `lib/animations.ts` (`fadeInUp`, `staggerContainer`, `staggerItem`, `modal*`); `EASE_EDITORIAL = cubic-bezier(0.16,1,0.3,1)`.
+- **Far jumps:** `useTravel()` (`SmoothScrollProvider`) for header, footer and back to top: fade, land near the target, glide in. Never scroll across the whole page.
 - **Smooth scroll:** Lenis via `SmoothScrollProvider`, ticked by `gsap.ticker` (skipped entirely under reduced-motion).
 - **Accessibility:** all GSAP effects live inside `MQ.motion`-gated matchMedia blocks, so reduced-motion gets static, fully visible content (no pins, no grain animation). The custom cursor is decorative; the native cursor stays.
 
@@ -225,6 +215,7 @@ Cards: `var(--card-bg)` + `1px var(--card-border)`, hairline borders, minimal sh
 | Title | Client | Duration | Technologies | Live URL |
 |-------|--------|----------|-------------|----------|
 | SafetyZone Consumer Website | SafetyZone | 2 months | Next.js, React, TypeScript, Tailwind CSS, Firebase | https://safetyzoone.com/ |
+| SafetyZone Provider Website | SafetyZone | — | Next.js, React, Tailwind CSS | https://provider.safetyzoone.com/ |
 | SafetyZone Consumer App | SafetyZone | 3 months | Flutter, Firebase, Dart, REST APIs | — |
 | SafetyZone Provider App | SafetyZone | 4 months | Flutter, Firebase, Dart, Socket.io | — |
 

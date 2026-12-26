@@ -2,7 +2,7 @@
 
 import { useRef } from 'react'
 import { ArrowUp, Github, Linkedin } from 'lucide-react'
-import { useLenis } from '@/providers/SmoothScrollProvider'
+import { useTravel } from '@/providers/SmoothScrollProvider'
 import { gsap, useGSAP, MQ } from '@/lib/gsap'
 
 const navItems = ['Home', 'About', 'Skills', 'Experience', 'Freelance', 'Projects', 'Contact']
@@ -10,7 +10,7 @@ const navItems = ['Home', 'About', 'Skills', 'Experience', 'Freelance', 'Project
 /** Closing frame: the oversized wordmark rises out of the page edge as you reach the bottom. */
 export default function Footer() {
   const ref = useRef<HTMLElement>(null)
-  const lenis = useLenis()
+  const travel = useTravel()
 
   useGSAP(() => {
     const mm = gsap.matchMedia()
@@ -23,16 +23,15 @@ export default function Footer() {
     })
   }, { scope: ref })
 
-  const toTop = () => (lenis ? lenis.scrollTo(0) : window.scrollTo({ top: 0, behavior: 'smooth' }))
+  const toTop = () => travel('top')
   const go = (e: React.MouseEvent, id: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
     e.preventDefault()
-    if (lenis) lenis.scrollTo(`#${id}`)
-    else document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+    travel(id === 'home' ? 'top' : `#${id}`)
   }
 
   return (
-    <footer ref={ref} className="relative overflow-hidden border-t pt-14" style={{ borderColor: 'var(--card-border)' }}>
+    <footer ref={ref} className="relative overflow-hidden border-t pt-14" style={{ borderColor: 'var(--card-border)', background: 'var(--bg-primary)' }}>
       <div className="container-content flex flex-col md:flex-row md:items-center md:justify-between gap-8">
         <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-3">
           {navItems.map((item) => (
@@ -70,8 +69,8 @@ export default function Footer() {
       <div className="mt-6 overflow-hidden" aria-hidden>
         <div
           data-footer-mark
-          className="heading-display text-center whitespace-nowrap leading-[0.8] select-none text-gradient"
-          style={{ fontSize: 'clamp(3.5rem, 16vw, 19rem)', opacity: 0.9 }}
+          className="heading-display text-center whitespace-nowrap leading-[0.8] select-none will-change-transform"
+          style={{ fontSize: 'clamp(3.5rem, 16vw, 19rem)', color: 'var(--text-primary)' }}
         >
           Mayer Frieg
         </div>

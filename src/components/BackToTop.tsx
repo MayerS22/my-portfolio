@@ -1,44 +1,67 @@
 'use client'
 
-import { motion, AnimatePresence } from 'framer-motion'
-import { useState, useEffect } from 'react'
-import { ChevronUp } from 'lucide-react'
-import { useLenis } from '@/providers/SmoothScrollProvider'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUp } from 'lucide-react'
+import { useTravel } from '@/providers/SmoothScrollProvider'
 
+/** Shows up when the visitor turns back up (or reaches the end) and leaves again on the way down. The ring is the position on the page. */
 export default function BackToTop() {
-  const [showBackToTop, setShowBackToTop] = useState(false)
-  const lenis = useLenis()
+  const [shown, setShown] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const travel = useTravel()
+  const reduce = useReducedMotion()
 
   useEffect(() => {
-    let ticking = false
-    const handleScroll = () => {
-      if (!ticking) {
-        requestAnimationFrame(() => {
-          setShowBackToTop(window.scrollY > 300)
-          ticking = false
-        })
-        ticking = true
+    let frame = 0
+    let turn = window.scrollY // where the current direction started
+    let last = turn
+    let up = false
+    const update = () => {
+      frame = 0
+      const y = window.scrollY
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      if (y !== last && y < last !== up) {
+        up = !up
+        turn = last
       }
+      last = y
+      if (y < window.innerHeight) setShown(false)
+      else if (y > max - 80) setShown(true)
+      else if (Math.abs(y - turn) > 60) setShown(up)
+      button.current?.style.setProperty('--at', String(max > 0 ? y / max : 0))
     }
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll)
+    const onScroll = () => { frame ||= requestAnimationFrame(update) }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+    }
   }, [])
 
   return (
     <AnimatePresence>
-      {showBackToTop && (
+      {shown && (
         <motion.button
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.8 }}
-          onClick={() => lenis ? lenis.scrollTo(0) : window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="fixed bottom-8 right-8 z-50 p-3 rounded-full back-to-top no-print"
-          style={{ background: 'var(--accent-gradient)', color: 'white', boxShadow: '0 8px 30px -8px color-mix(in srgb, var(--accent-primary) 50%, transparent)' }}
-          whileHover={{ scale: 1.1, y: -2 }}
-          whileTap={{ scale: 0.9 }}
+          ref={(el) => {
+            button.current = el
+            const max = document.documentElement.scrollHeight - window.innerHeight
+            el?.style.setProperty('--at', String(max > 0 ? window.scrollY / max : 0))
+          }}
+          type="button"
+          initial={{ opacity: 0, y: reduce ? 0 : 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: reduce ? 0 : 24 }}
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          onClick={() => travel('top')}
+          className="back-to-top no-print"
           aria-label="Back to top"
         >
-          <ChevronUp size={24} />
+          <svg viewBox="0 0 56 56" aria-hidden>
+            <circle cx="28" cy="28" r="26.5" />
+            <circle cx="28" cy="28" r="26.5" pathLength={1} />
+          </svg>
+          <ArrowUp size={20} aria-hidden />
         </motion.button>
       )}
     </AnimatePresence>

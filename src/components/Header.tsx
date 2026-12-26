@@ -1,263 +1,173 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Menu, X, Sun, Moon } from 'lucide-react'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { Sun, Moon } from '@phosphor-icons/react'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { useTheme } from './ThemeProvider'
-import { useLenis } from '@/providers/SmoothScrollProvider'
 import { cn } from '@/lib/utils'
 import { gsap, ScrollTrigger, useGSAP, MQ } from '@/lib/gsap'
+import { useTravel } from '@/providers/SmoothScrollProvider'
 
+const EASE = [0.22, 1, 0.36, 1] as const
+const EMAIL_HREF = 'mailto:mayerfrieg@outlook.com?subject=Project%20inquiry'
+
+/** Each nav item owns one or more page sections, so the active state follows the scroll. */
 const navItems = [
-  { name: 'Home', href: '#home' },
-  { name: 'About', href: '#about' },
-  { name: 'Skills', href: '#skills' },
-  { name: 'Experience', href: '#experience' },
-  { name: 'Freelance', href: '#freelance' },
-  { name: 'Projects', href: '#projects' },
-  { name: 'Contact', href: '#contact' },
+  { name: 'About', href: '#about', sections: ['about', 'skills'] },
+  { name: 'Experience', href: '#experience', sections: ['experience'] },
+  { name: 'Work', href: '#projects', sections: ['projects'] },
+  { name: 'Contact', href: '#contact', sections: ['contact'] },
 ]
+const SECTION_ORDER = ['home', 'about', 'skills', 'experience', 'projects', 'contact']
 
 export default function Header() {
-  const [isScrolled, setIsScrolled] = useState(false)
   const [isMobileOpen, setIsMobileOpen] = useState(false)
   const [activeSection, setActiveSection] = useState('home')
   const { theme, toggleTheme } = useTheme()
-  const lenis = useLenis()
+  const travel = useTravel()
+  const reduce = useReducedMotion()
   const menuRef = useRef<HTMLDivElement>(null)
-  const headerRef = useRef<HTMLElement>(null)
+  const barRef = useRef<HTMLDivElement>(null)
   const menuOpenRef = useRef(false)
   menuOpenRef.current = isMobileOpen
 
   useFocusTrap(menuRef, isMobileOpen)
 
-  // Active section: whichever section's top has crossed 40% of the viewport (rect-based, so pin spacers don't skew it).
+  // Active section: the last section whose top has crossed 40% of the viewport (rect based, pin safe).
   const updateActive = useCallback(() => {
-    const sections = ['home', 'about', 'skills', 'experience', 'freelance', 'projects', 'contact']
-    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 50) {
-      setActiveSection('contact')
-      return
+    let next = 'home'
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 50) next = 'contact'
+    else {
+      const line = window.innerHeight * 0.4
+      for (let i = SECTION_ORDER.length - 1; i >= 0; i--) {
+        const el = document.getElementById(SECTION_ORDER[i])
+        if (el && el.getBoundingClientRect().top <= line) { next = SECTION_ORDER[i]; break }
+      }
     }
-    const line = window.innerHeight * 0.4
-    for (let i = sections.length - 1; i >= 0; i--) {
-      const el = document.getElementById(sections[i])
-      if (el && el.getBoundingClientRect().top <= line) { setActiveSection(sections[i]); return }
-    }
-    setActiveSection('home')
+    setActiveSection((prev) => (prev === next ? prev : next))
   }, [])
 
-  // Scroll events: glass state, hide on scroll down / reveal on scroll up, active nav item.
+  // Hide on scroll down, return on scroll up (motion allowed only).
   useGSAP(() => {
-    const header = headerRef.current!
+    const bar = barRef.current!
     const mm = gsap.matchMedia()
+    let hide: gsap.core.Tween | undefined
     mm.add(MQ.motion, () => {
-      gsap.from(header, { yPercent: -100, opacity: 0, duration: 1, delay: 0.2 })
+      gsap.from(bar, { y: -24, opacity: 0, duration: 0.7, delay: 0.1, ease: 'power3.out' })
+      hide = gsap.to(bar, { yPercent: -160, duration: 0.5, ease: 'power3.inOut', paused: true })
     })
-
-    const showAnim = gsap.to(header, { yPercent: -110, duration: 0.45, ease: 'power3.inOut', paused: true })
     const st = ScrollTrigger.create({
       start: 0,
       end: 'max',
       onUpdate: (self) => {
-        const y = self.scroll()
-        setIsScrolled(y > 30)
         updateActive()
-        if (menuOpenRef.current || y < 200 || self.direction === -1) showAnim.reverse()
-        else showAnim.play()
+        if (!hide) return
+        if (menuOpenRef.current || self.scroll() < 200 || self.direction === -1) hide.reverse()
+        else hide.play()
       },
     })
-    return () => { st.kill(); showAnim.kill() }
+    return () => { st.kill(); mm.revert() }
   }, { dependencies: [updateActive] })
 
   useEffect(() => {
-    if (isMobileOpen) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = 'unset'
-    }
-    return () => { document.body.style.overflow = 'unset' }
-  }, [isMobileOpen])
-
-  // Close mobile menu on Escape
-  useEffect(() => {
+    document.body.style.overflow = isMobileOpen ? 'hidden' : ''
     if (!isMobileOpen) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsMobileOpen(false) }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
   }, [isMobileOpen])
 
   const goTo = (href: string) => {
     setIsMobileOpen(false)
-    if (lenis) {
-      lenis.scrollTo(href)
-    } else {
-      document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' })
-    }
+    travel(href === '#home' ? 'top' : href)
   }
 
-  // Hover: labels scramble into place (pointer devices, motion allowed).
-  const scramble = (e: React.PointerEvent<HTMLAnchorElement>, text: string) => {
-    if (!window.matchMedia(MQ.pointerMotion).matches) return
-    const label = e.currentTarget.querySelector('[data-nav-label]')
-    gsap.to(label, { duration: 0.6, scrambleText: { text, chars: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', speed: 0.5 }, overwrite: true })
-  }
-
-  // Allow modifier-clicks (new tab / new window) to behave natively
+  // Modifier clicks (new tab / window) keep their native behaviour.
   const onNavClick = (e: React.MouseEvent, href: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
     e.preventDefault()
     goTo(href)
   }
 
+  const isActive = (item: (typeof navItems)[number]) => item.sections.includes(activeSection)
+
   return (
     <>
-      <header
-        ref={headerRef}
-        className={cn(
-          "fixed top-0 left-0 right-0 z-50 transition-[background-color,backdrop-filter,border-color,box-shadow] duration-500",
-          isScrolled && "glass glass--header"
-        )}
-      >
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          {/* Logo */}
+      <header className="fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-3 pointer-events-none">
+        <div
+          ref={barRef}
+          className="nav-float pointer-events-auto flex items-center gap-1 rounded-full p-1"
+        >
+          {/* Wordmark */}
           <a
             href="#home"
             onClick={(e) => onNavClick(e, '#home')}
-            className="group flex items-center"
-            aria-label="Mayer Frieg — back to top"
+            className="nav-link flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold"
+            style={{ color: 'var(--text-primary)' }}
+            aria-label="Mayer Frieg, back to top"
           >
-            <span
-              className="text-xl italic font-light tracking-wide"
-              style={{ fontFamily: 'var(--font-geist-mono), cursive', color: 'var(--text-primary)' }}
-            >
-              <span className="text-gradient">M</span>ayer{' '}
-              <span className="text-gradient">F</span>rieg
-            </span>
-            <span
-              className="inline-block w-1.5 h-1.5 rounded-full ml-1.5 -translate-y-1.5"
-              style={{ background: 'var(--accent-primary)' }}
-            />
+            <span className="h-2 w-2 rounded-full" style={{ background: 'var(--live)' }} aria-hidden />
+            Mayer Frieg
           </a>
 
-          {/* Desktop nav */}
+          {/* Desktop links */}
           <nav className="hidden md:flex items-center gap-1" aria-label="Primary">
             {navItems.map((item) => {
-              const isActive = activeSection === item.name.toLowerCase()
+              const active = isActive(item)
               return (
                 <a
                   key={item.name}
                   href={item.href}
-                  aria-current={isActive ? 'true' : undefined}
+                  aria-current={active ? 'location' : undefined}
                   onClick={(e) => onNavClick(e, item.href)}
-                  onPointerEnter={(e) => scramble(e, item.name)}
-                  className="relative text-[13px] font-medium tracking-wide uppercase px-4 py-2 rounded-lg transition-colors"
+                  className={cn('nav-link rounded-full px-3 py-2 text-sm font-medium', active && 'nav-link--active')}
                 >
-                  {isActive && (
-                    <motion.div
-                      layoutId="nav-pill"
-                      className="absolute inset-0 rounded-lg"
-                      style={{ background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}
-                      transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-                    />
-                  )}
-                  <span
-                    data-nav-label
-                    className="relative z-10 transition-colors duration-200"
-                    style={{ color: isActive ? 'var(--accent-primary)' : 'var(--text-muted)' }}
-                  >
-                    {item.name}
-                  </span>
+                  {item.name}
                 </a>
               )
             })}
           </nav>
 
-          {/* Desktop right area */}
-          <div className="hidden md:flex items-center gap-2">
-            <button
-              onClick={toggleTheme}
-              className="p-2 rounded-lg transition-all duration-200 hover:scale-110"
-              style={{
-                color: 'var(--text-muted)',
-                background: 'var(--glass-bg)',
-                border: '1px solid var(--glass-border)',
-              }}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-              aria-pressed={theme === 'dark'}
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                {theme === 'dark'
-                  ? (
-                    <motion.div
-                      key="sun"
-                      initial={{ rotate: -90, opacity: 0 }}
-                      animate={{ rotate: 0, opacity: 1 }}
-                      exit={{ rotate: 90, opacity: 0 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <Sun size={15} />
-                    </motion.div>
-                  )
-                  : (
-                    <motion.div
-                      key="moon"
-                      initial={{ rotate: -90, opacity: 0 }}
-                      animate={{ rotate: 0, opacity: 1 }}
-                      exit={{ rotate: 90, opacity: 0 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <Moon size={15} />
-                    </motion.div>
-                  )
-                }
-              </AnimatePresence>
-            </button>
-          </div>
-
-          {/* Mobile toggle */}
           <button
-            onClick={() => setIsMobileOpen(!isMobileOpen)}
-            className={cn(
-              "md:hidden p-2 rounded-lg touch-target transition-all duration-200",
-              isScrolled && "glass"
-            )}
-            style={{ color: 'var(--text-secondary)' }}
+            type="button"
+            onClick={toggleTheme}
+            className="nav-link hidden md:flex h-9 w-9 items-center justify-center rounded-full"
+            aria-label={`Switch to ${theme !== 'light' ? 'light' : 'dark'} theme`}
+          >
+            {theme !== 'light' ? <Sun size={16} weight="bold" /> : <Moon size={16} weight="bold" />}
+          </button>
+
+          <a href={EMAIL_HREF} className="btn-primary btn-sm hidden sm:inline-flex">
+            Hire me
+          </a>
+
+          {/* Mobile toggle: two lines that fold into an X */}
+          <button
+            type="button"
+            onClick={() => setIsMobileOpen((v) => !v)}
+            className="nav-link md:hidden relative flex h-10 w-10 items-center justify-center rounded-full"
             aria-label={isMobileOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={isMobileOpen}
             aria-controls="mobile-menu"
           >
-            <AnimatePresence mode="wait" initial={false}>
-              {isMobileOpen
-                ? (
-                  <motion.div
-                    key="x"
-                    initial={{ rotate: -90, opacity: 0 }}
-                    animate={{ rotate: 0, opacity: 1 }}
-                    exit={{ rotate: 90, opacity: 0 }}
-                    transition={{ duration: 0.15 }}
-                  >
-                    <X size={20} />
-                  </motion.div>
-                )
-                : (
-                  <motion.div
-                    key="menu"
-                    initial={{ rotate: -90, opacity: 0 }}
-                    animate={{ rotate: 0, opacity: 1 }}
-                    exit={{ rotate: 90, opacity: 0 }}
-                    transition={{ duration: 0.15 }}
-                  >
-                    <Menu size={20} />
-                  </motion.div>
-                )
-              }
-            </AnimatePresence>
+            <motion.span
+              className="absolute h-0.5 w-4 rounded-full"
+              style={{ background: 'var(--text-primary)' }}
+              animate={isMobileOpen ? { y: 0, rotate: 45 } : { y: -3, rotate: 0 }}
+              transition={{ duration: reduce ? 0 : 0.5, ease: EASE }}
+            />
+            <motion.span
+              className="absolute h-0.5 w-4 rounded-full"
+              style={{ background: 'var(--text-primary)' }}
+              animate={isMobileOpen ? { y: 0, rotate: -45 } : { y: 3, rotate: 0 }}
+              transition={{ duration: reduce ? 0 : 0.5, ease: EASE }}
+            />
           </button>
         </div>
       </header>
 
-      {/* Mobile fullscreen menu */}
+      {/* Mobile: full height panel, links arrive in reading order */}
       <AnimatePresence>
         {isMobileOpen && (
           <motion.div
@@ -266,59 +176,48 @@ export default function Header() {
             role="dialog"
             aria-modal="true"
             aria-label="Site navigation"
-            className="fixed inset-0 z-40 md:hidden flex flex-col"
-            style={{ background: 'var(--bg-primary)' }}
+            className="mobile-panel fixed inset-0 z-40 md:hidden flex flex-col px-6 pt-24 pb-12"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
+            transition={{ duration: 0.3, ease: EASE }}
           >
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{ background: 'var(--gradient-mesh)' }}
-            />
-            <div className="flex-1 flex flex-col items-center justify-center gap-2 relative z-10">
-              {navItems.map((item, i) => {
-                const isActive = activeSection === item.name.toLowerCase()
+            <nav className="flex flex-col gap-2" aria-label="Mobile">
+              {[{ name: 'Home', href: '#home', sections: ['home'] }, ...navItems].map((item, i) => {
+                const active = isActive(item)
                 return (
                   <motion.a
                     key={item.name}
                     href={item.href}
-                    aria-current={isActive ? 'true' : undefined}
-                    initial={{ opacity: 0, y: 30 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ delay: i * 0.05, duration: 0.3 }}
+                    aria-current={active ? 'location' : undefined}
                     onClick={(e) => onNavClick(e, item.href)}
-                    className="text-2xl font-semibold py-2 px-6 rounded-lg transition-colors relative"
-                    style={{ color: isActive ? 'var(--accent-primary)' : 'var(--text-secondary)' }}
+                    initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: Math.min(i * 0.06, 0.4), duration: 0.5, ease: EASE }}
+                    className="flex items-center justify-between rounded-xl py-3 text-3xl font-semibold"
+                    style={{ color: active ? 'var(--text-primary)' : 'var(--text-muted)' }}
                   >
-                    {isActive && (
-                      <span
-                        className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 rounded-full"
-                        style={{ background: 'var(--accent-gradient)' }}
-                      />
-                    )}
                     {item.name}
+                    {active && <span className="h-2 w-2 rounded-full" style={{ background: 'var(--accent-primary)' }} aria-hidden />}
                   </motion.a>
                 )
               })}
-            </div>
-            <div className="relative z-10 flex items-center justify-center gap-3 pb-12">
-              <button
-                onClick={toggleTheme}
-                className="p-3 rounded-lg transition-colors"
-                style={{
-                  color: 'var(--text-muted)',
-                  background: 'var(--glass-bg)',
-                  border: '1px solid var(--glass-border)',
-                }}
-                aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-                aria-pressed={theme === 'dark'}
-              >
-                {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            </nav>
+
+            <motion.div
+              className="mt-auto flex flex-col gap-3"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.3, duration: 0.5, ease: EASE }}
+            >
+              <a href={EMAIL_HREF} className="btn-primary btn-md w-full" onClick={() => setIsMobileOpen(false)}>
+                Email me about your project
+              </a>
+              <button type="button" onClick={toggleTheme} className="btn-quiet btn-md w-full">
+                {theme !== 'light' ? <Sun size={18} weight="bold" /> : <Moon size={18} weight="bold" />}
+                {theme !== 'light' ? 'Light theme' : 'Dark theme'}
               </button>
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

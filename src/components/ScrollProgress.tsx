@@ -13,7 +13,7 @@ export default function ScrollProgress() {
       {
         scaleX: 1,
         ease: 'none',
-        scrollTrigger: { trigger: document.documentElement, start: 'top top', end: 'bottom bottom', scrub: 0.3 },
+        scrollTrigger: { trigger: document.documentElement, start: 'top top', end: 'bottom bottom', scrub: true },
       },
     )
   })

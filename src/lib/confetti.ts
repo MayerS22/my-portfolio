@@ -9,7 +9,7 @@ export function confettiBurst(originX: number, originY: number) {
   document.body.appendChild(canvas)
 
   const ctx = canvas.getContext('2d')!
-  const colors = ['#061826', '#1c4e75', '#2fa0c6', '#58c9f3', '#bde5ff', '#ffffff']
+  const colors = ['#dfd0b8', '#948979', '#c6b9a4', '#393e46', '#ffffff']
 
   const particles = Array.from({ length: 50 }, () => ({
     x: originX,
