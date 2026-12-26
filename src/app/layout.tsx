@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "https://mayerfrieg.dev",
+    url: "https://mayer-portfolio.vercel.app",
     title: "Mayer Frieg - Software Engineer – Full Stack",
     description: "Professional full-stack developer specializing in modern web technologies.",
     siteName: "Mayer Frieg Portfolio",

@@ -4,7 +4,7 @@
 
 Personal portfolio website for **Mayer Frieg**, a Full-Stack Developer based in Cairo, Egypt. Built with Next.js 15 (App Router), React 19, Tailwind CSS v4, and Framer Motion.
 
-- **Live URL:** https://mayerfrieg.dev
+- **Live URL:** https://mayer-portfolio.vercel.app
 - **Deployment:** Vercel
 - **Font:** Geist Sans (everything) + Geist Mono (small labels)
 - **Direction:** A fixed stage. One cloud of dots (three.js) morphs into a new object for each full-screen chapter. Darkened slate and sand palette; dark default, white-and-slate light theme, monochrome preview at `?theme=black`.
