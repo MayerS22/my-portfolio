@@ -10,9 +10,9 @@ const EMAIL_HREF = `mailto:${EMAIL}?subject=Project%20inquiry`
 
 /** Proof that sits right under the CTA. Every item is backed by work shown further down the page. */
 const PROOF = [
-  { value: '3', label: 'products live in production' },
-  { value: 'Grace', label: 'shipping at QueenSoft since June 2025' },
-  { value: 'SafetyZone', label: 'two websites, two Flutter apps' },
+  { value: '5', label: 'products live in production' },
+  { value: '20+', label: 'projects built' },
+  { value: '2+', label: 'years of experience' },
 ]
 
 /** Opening scene: one promise, one primary action, and a signature made of sand. */

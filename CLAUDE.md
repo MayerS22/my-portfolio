@@ -99,7 +99,7 @@ src/
 1. **Header**: floating nav, hides on scroll down.
 2. **Hero** sand signature · **About** laptop and coffee · **Skills** browser, servers, database.
 3. **Experience**: `queensoft` (its logo mark as coloured sand), then **Freelance** (SafetyZone, also a current job, passed to Experience as children): `flame` logo scene and one row per product, each held while scroll moves its screenshots sideways (swipeable on phones and under reduced motion). Then `cmf`, `msp`, `cmf` again, `university` (real logos as sand) and **Credentials**: rosette scene + wall of certificates (click opens).
-   Logo shapes read `public/images/logos/*.png` (paths in `LOGOS`) and keep their own colours; near-black parts (dark theme) and white parts (light theme) switch to the page ink (`uNight`). Add one = PNG with transparent paper + a line in `LOGOS` (`shapes.ts`). Detailed emblems use `life: 5` (even grid, no movement).
+   Logo shapes read `public/images/logos/*.png` (paths in `LOGOS`) and keep their own colours; same colours in both themes, with larger grains on the light page so white gaps do not wash them out; only near-black parts (dark theme) and white parts (light theme) switch to the page ink (`uNight`). Add one = PNG with transparent paper + a line in `LOGOS` (`shapes.ts`). Detailed emblems use `life: 5` (even grid, no movement).
 4. **Projects**: one held scene per product (`data-live`); page scroll plays the real product inside a browser (`page`: long page slices), desktop window or phone (`desktop`/`phone`: screen by screen). The copy alternates left and right. Pictures in `public/images/live/*.webp`. MayerHub screens use sample data only. Projects without screens (Mini-Instapay, E-Commerce) show their logo at the end. SafetyZone products live in Freelance only.
 5. **Contact**: `globe` (land mask `public/images/stage/land.png`, routes from Cairo) beside a one-sentence form that writes an email, then plain large links beside the signature. **Footer**.
 
@@ -115,7 +115,7 @@ src/
 
 Palette: Slate `#222831` · Steel `#393E46` · Stone `#948979` · Sand `#DFD0B8`. The page background sits several steps darker (`#0f1216`); Slate and Steel are raised surfaces. All values are tokens in `globals.css`.
 **Fill rule:** any element whose inline style uses `--accent-gradient` automatically gets `--accent-ink` text.
-**Rule:** use `var(--*)` tokens, never hardcoded hex. The dots take their colour from `--text-primary`.
+**Rule:** use `var(--*)` tokens, never hardcoded hex. Every sand shape has its own colours, the same in both themes: `tint` per part in `shapes.ts` (`DUNE` for the signature and field, `EARTH` for the globe). Use mid-tones that read on both pages; near-black and near-white fall back to `--text-primary`.
 **Images:** logos, certificates and screenshots keep their original colours; never apply grayscale, tint or blend filters.
 **Performance rules:** no full-page overlays (grain), no `backdrop-filter` over the stage, every ScrollTrigger uses `scrub: true` because Lenis is the only smoothing layer.
 
@@ -157,10 +157,9 @@ Palette: Slate `#222831` · Steel `#393E46` · Stone `#948979` · Sand `#DFD0B8`
 
 | Icon | Value | Label |
 |------|-------|-------|
-| Code | 1+ | Years Experience |
-| Users | 9+ | Projects Built |
-| Briefcase | 3 | Live Products |
-| Award | 100% | Client Satisfaction |
+| Code | 2+ | Years Experience |
+| Users | 20+ | Projects Built (distinct projects on GitHub plus client work; no forks or course exercises) |
+| Briefcase | 5 | Live Products (4 SafetyZone + Grace) |
 
 ### Skills Categories
 
@@ -226,7 +225,6 @@ Palette: Slate `#222831` · Steel `#393E46` · Stone `#948979` · Sand `#DFD0B8`
 | 1 | AutoInsight | Full-Stack | React, Vite, Python, ML | github.com/MayerS22/AutoInsight |
 | 2 | SafetyZone Consumer App | Mobile | Flutter, Firebase, Dart, REST APIs | — |
 | 3 | Speedo Transfer | Mobile | Kotlin, Jetpack Compose, MVVM, Firebase | github.com/MayerS22/speedoo |
-| 4 | Checko | Mobile | React Native, Firebase, TypeScript | github.com/MayerS22/Checko |
 | 5 | E-Commerce | Mobile | Flutter, Firebase, Dart | github.com/MayerS22/E-commerce-Mobile-App |
 | 6 | SafetyZone Provider App | Mobile | Flutter, Firebase, Dart, Socket.io | — |
 | 7 | SafetyZone Consumer Website | Frontend | Next.js, React, TypeScript, Tailwind CSS | — (live: safetyzoone.com) |

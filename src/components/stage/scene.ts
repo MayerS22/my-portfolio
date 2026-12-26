@@ -126,14 +126,23 @@ const vertexShader = /* glsl */ `
     view.xy += normalize(away + 1e-4) * near * 0.09;
     gl_Position = projectionMatrix * view;
 
+    // Logos are solid: see-through grains would let the page wash their colours out.
+    vec2 isLogo = step(0.5, uLife) * step(uLife, vec2(5.5));
+    float logo = mix(isLogo.x, isLogo.y, m);
+    // Coloured models need solid grains, or their colours turn pastel on the white page and dull on the dark one.
+    float tinted = mix(colA.a, colB.a, m) * (1.0 - logo);
+    pa.w = mix(pa.w, sqrt(max(pa.w, 0.0)), tinted);
+    pb.w = mix(pb.w, sqrt(max(pb.w, 0.0)), tinted);
     float la = light(pa.w, norA, turn(uYaw.x, uPitch.x)) * uDim.x;
     float lb = light(pb.w, norB, turn(uYaw.y, uPitch.y)) * uDim.y;
     float depthFade = smoothstep(-13.5, -8.0, view.z);
-    vAlpha = mix(la, lb, m) * mix(1.0, 0.6, arc) * uIntro * mix(depthFade, 1.0, 0.25);
-    // The university's deep purple and green need more light on the dark page.
-    vec2 lift = 1.0 + uNight * step(4.5, uLife) * step(uLife, vec2(5.5)) * 0.9;
+    vAlpha = mix(la, lb, m) * mix(1.0, 0.6, arc) * uIntro * mix(mix(depthFade, 1.0, 0.25), 1.0, logo);
+    // The university's deep purple and green are lifted, its pale parts stay cream. Same colours in both themes.
+    vec2 high = vec2(max(colA.r, max(colA.g, colA.b)), max(colB.r, max(colB.g, colB.b)));
+    vec2 lift = 1.0 + step(4.5, uLife) * step(uLife, vec2(5.5)) * (1.0 - smoothstep(0.7, 0.85, high)) * 0.9;
     vInk = mix(vec4(min(colA.rgb * lift.x, 1.0), colA.a), vec4(min(colB.rgb * lift.y, 1.0), colB.a), m);
-    gl_PointSize = uSize * mix(0.65 + seed.x * 0.7, 1.3, even * step(max(uLife.x, uLife.y), 5.5)) * (${CAMERA_Z.toFixed(1)} / -view.z);
+    // A white page glares through the gaps, so logo grains are larger there.
+    gl_PointSize = uSize * mix(1.0, mix(mix(1.9, 1.5, even), 1.15, uNight), logo) * (1.0 + tinted * mix(0.4, 0.25, uNight)) * mix(0.65 + seed.x * 0.7, 1.25, even * step(max(uLife.x, uLife.y), 5.5)) * (${CAMERA_Z.toFixed(1)} / -view.z);
   }`
 
 const fragmentShader = /* glsl */ `
